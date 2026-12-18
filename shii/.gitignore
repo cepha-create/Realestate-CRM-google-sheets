@@ -1,0 +1,13 @@
+# Apps Script / clasp credentials and project link (never commit these)
+.clasp.json
+.clasprc.json
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Secrets and local files
+.env
+.env.*
+*.log
+.DS_Store
