@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --deep:#1F4E79; --light:#DDEAF7; --green:#2E7D5B; --lred:#FBDADA; --lgreen:#E3F1E8;
+  --muted:#6B7280; --border:#D9DEE5; --body:#1F2933; --bg:#F7FAFD; --blue:#4A90C2;
+}
+* { box-sizing:border-box; }
+body { margin:0; font-family:'Open Sans','Segoe UI',Arial,sans-serif; color:var(--body); background:#fff; font-size:13px; }
+#content { padding:14px 12px 18px; }
+.title { font-size:15px; font-weight:700; color:var(--deep); margin:0; line-height:1.3; word-break:break-word; }
+.sub { color:var(--muted); font-size:11px; margin-top:3px; min-height:14px; }
+.seg { display:flex; margin:12px 0 10px; border:1.5px solid var(--blue); border-radius:8px; overflow:hidden; }
+.seg button { flex:1; padding:8px 4px; border:none; background:#fff; color:var(--deep); font-family:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
+.seg button.on { background:var(--deep); color:#fff; }
+label { display:block; font-size:10.5px; color:var(--muted); margin:8px 0 3px; }
+input[type=text], textarea { width:100%; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-family:inherit; font-size:13px; color:var(--body); background:var(--bg); }
+textarea { resize:vertical; line-height:1.45; }
+.btn { display:block; width:100%; margin:8px 0 0; padding:9px 10px; background:#fff; border-radius:8px; font-family:inherit; font-size:12.5px; font-weight:600; cursor:pointer; border:1.5px solid; }
+.btn.blue { color:var(--deep); border-color:var(--blue); }
+.btn.gray { color:var(--body); border-color:var(--border); }
+.btn:hover:not(:disabled) { background:var(--bg); }
+.btn:disabled, .seg button:disabled { opacity:.5; cursor:default; }
+#status { margin-top:10px; padding:8px; border-radius:6px; font-size:12px; display:none; }
+#status.ok { background:var(--lgreen); color:#2B5B3A; }
+#status.err { background:var(--lred); color:#7A2F26; }
+.used { margin-top:14px; }
+.used .lbl { font-size:10.5px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
+.used ul { margin:0; padding:0; list-style:none; }
+.used li { font-size:11.5px; color:var(--muted); padding:3px 0; border-bottom:1px solid #EEF2F5; line-height:1.4; }
+.note { margin-top:12px; font-size:10.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div id="content">
+  <h1 class="title" id="who">Follow-up message</h1>
+  <div class="sub" id="meta"></div>
+
+  <div class="seg">
+    <button id="bText" class="on">Text message</button>
+    <button id="bEmail">Email</button>
+  </div>
+
+  <div id="subjectRow" style="display:none">
+    <label for="subject">Subject</label>
+    <input type="text" id="subject">
+  </div>
+  <label for="message">Message</label>
+  <textarea id="message" rows="9" placeholder="Writing your message..."></textarea>
+
+  <button class="btn blue" id="copyBtn">Copy</button>
+  <button class="btn gray" id="regenBtn">Write another version</button>
+  <div id="status"></div>
+
+  <div class="used"><div class="lbl">Based on</div><ul id="used"></ul></div>
+  <div class="note">This is a draft. Read it and edit it before you send it. To write for a different contact, select their row on the Follow-ups tab and click Write another version.</div>
+</div>
+<script>
+var channel = 'text', busy = false;
+function $(id) { return document.getElementById(id); }
+
+function setStatus(msg, isErr) {
+  var s = $('status');
+  if (!msg) { s.style.display = 'none'; return; }
+  s.style.display = 'block';
+  s.className = isErr ? 'err' : 'ok';
+  s.textContent = msg;
+}
+
+function setBusy(b) {
+  busy = b;
+  ['bText', 'bEmail', 'copyBtn', 'regenBtn'].forEach(function (id) { $(id).disabled = b; });
+  if (b) setStatus('Writing...', false);
+}
+
+function setChannel(c) {
+  channel = c;
+  $('bText').className = c === 'text' ? 'on' : '';
+  $('bEmail').className = c === 'email' ? 'on' : '';
+  $('subjectRow').style.display = c === 'email' ? 'block' : 'none';
+  generate();
+}
+
+function generate() {
+  if (busy) return;
+  setBusy(true);
+  google.script.run
+    .withSuccessHandler(onDraft)
+    .withFailureHandler(function (e) { setBusy(false); setStatus('Something went wrong: ' + ((e && e.message) || e), true); })
+    .aiFollowUpDraft(channel);
+}
+
+function onDraft(r) {
+  setBusy(false);
+  if (!r || !r.ok) { setStatus((r && r.message) || 'Could not write the message.', true); return; }
+  setStatus('');
+  $('who').textContent = r.contact;
+  $('meta').textContent = r.meta || '';
+  $('subject').value = r.subject || '';
+  $('message').value = r.message || '';
+  $('subjectRow').style.display = channel === 'email' ? 'block' : 'none';
+  var ul = $('used');
+  ul.innerHTML = '';
+  (r.used || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+}
+
+function copyText() {
+  var text = (channel === 'email' && $('subject').value ? 'Subject: ' + $('subject').value + '\n\n' : '') + $('message').value;
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  setStatus(ok ? 'Copied.' : 'Copy was blocked by the browser. Select the text and copy it yourself.', !ok);
+}
+
+$('bText').addEventListener('click', function () { if (channel !== 'text') setChannel('text'); });
+$('bEmail').addEventListener('click', function () { if (channel !== 'email') setChannel('email'); });
+$('regenBtn').addEventListener('click', generate);
+$('copyBtn').addEventListener('click', copyText);
+generate();
+</script>
+</body>
+</html>

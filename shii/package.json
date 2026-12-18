@@ -1,0 +1,9 @@
+{
+  "name": "real-estate-ai-crm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local unit-test harness for the Apps Script pure-logic files",
+  "scripts": {
+    "test": "node tests/run-all.js"
+  }
+}
